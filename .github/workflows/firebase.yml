@@ -1,0 +1,65 @@
+name: Integration tests
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/firebase.yml']
+permissions:
+  contents: read
+jobs:
+  firebase:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Exercise Auth and Firestore with disposable accounts
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund firebase-tools@15
+          cat > firebase.json <<'JSON'
+          {"firestore":{"rules":"firestore.rules"},"emulators":{"auth":{"port":9099},"firestore":{"port":8080},"ui":{"enabled":false}}}
+          JSON
+          cat > verify.py <<'PY'
+          import json,secrets,urllib.error,urllib.request
+          auth='http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:'
+          base='http://127.0.0.1:8080/v1/projects/demo-portfolio/databases/(default)/documents/students/'
+          def send(url,method,body=None,token=None,status=200):
+              headers={'Content-Type':'application/json'}
+              if token: headers['Authorization']='Bearer '+token
+              req=urllib.request.Request(url,method=method,headers=headers,data=None if body is None else json.dumps(body).encode())
+              try:
+                  res=urllib.request.urlopen(req,timeout=15)
+              except urllib.error.HTTPError as e: res=e
+              with res:
+                  assert res.status==status,(method,res.status,status)
+                  return json.loads(res.read() or b'{}')
+          def user():
+              data={'email':secrets.token_hex(5)+'@example.com','password':secrets.token_hex(12),'returnSecureToken':True}
+              a=send(auth+'signUp?key=demo','POST',data)
+              b=send(auth+'signInWithPassword?key=demo','POST',data)
+              assert b['localId']==a['localId']
+              return b['localId'],b['idToken']
+          uid,me=user()
+          _,other=user()
+          doc=base+uid+'/tasks/sample'
+          fields={'fields':{'title':{'stringValue':'Study'},'due':{'timestampValue':'2026-12-26T00:00:00Z'},'done':{'booleanValue':False}}}
+          send(doc,'PATCH',fields,me)
+          send(doc,'GET',token=other,status=403)
+          send(doc,'GET',status=403)
+          send(doc,'DELETE',token=other,status=403)
+          send(doc,'PATCH',{'fields':{'done':{'integerValue':'5'}}},me,403)
+          fields['fields']['done']['booleanValue']=True
+          send(doc,'PATCH',fields,me)
+          assert send(doc,'GET',token=me)['fields']['done']['booleanValue']
+          send(doc,'DELETE',token=me)
+          print('Sign-up, sign-in, task writes and access checks passed')
+          PY
+          npx --no-install firebase emulators:exec --only auth,firestore --project demo-portfolio "python3 verify.py"
