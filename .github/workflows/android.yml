@@ -34,6 +34,16 @@ jobs:
           cat >android/app/google-services.json <<'JSON'
           {"project_info":{"project_number":"123456789012","project_id":"demo-portfolio","storage_bucket":"demo-portfolio.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789012:android:0000000000000000000000","android_client_info":{"package_name":"com.example.studyplanner"}},"api_key":[{"current_key":"demo-test-only"}]}],"configuration_version":"1"}
           JSON
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/plugin-repos.gradle <<'GRADLE'
+          beforeSettings { settings ->
+            settings.pluginManagement.repositories {
+              mavenCentral()
+              google()
+              gradlePluginPortal()
+            }
+          }
+          GRADLE
           flutter build apk --debug
       - name: Launch the app on an Android emulator
         timeout-minutes: 7
