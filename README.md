@@ -2,6 +2,14 @@
 
 Flutter with Firebase email and password authentication. Schedule tasks by date, mark work complete, delete tasks and view overall progress. Each user's data lives at students/{uid}/tasks.
 
+## Preview
+
+Example tasks and completion progress.
+
+<img src="docs/media/01-Schedule.png" width="283" alt="Schedule"> <img src="docs/media/02-Completed.png" width="283" alt="Completed"> <img src="docs/media/03-Progress.png" width="283" alt="Progress">
+
+[Watch the demo](docs/media/StudyPlanner.mp4)
+
 ## Setup
 
 1. Use Flutter with Dart 3.12.2 or later. Enable email/password authentication and create Cloud Firestore in a dedicated Firebase project.
